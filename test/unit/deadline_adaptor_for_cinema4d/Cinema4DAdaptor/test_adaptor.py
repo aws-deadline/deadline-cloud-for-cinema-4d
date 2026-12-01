@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from pathlib import Path
 from unittest.mock import Mock, PropertyMock, patch
 
@@ -973,3 +974,57 @@ class TestCinema4DAdaptor_populate_action_queue:
         action_names = [action.name for action in actions]
         assert action_names == ["scene_file"]
         assert len(actions) == 1
+
+
+@pytest.mark.xdist_group(name="adaptor_tests")
+class TestCinema4DAdaptor_regex_callbacks:
+    @pytest.mark.parametrize(
+        "handler_name, line, expected_groups",
+        [
+            ("_handle_progress", "Progress 42%", ("42",)),
+            ("_handle_progress", "ALF_PROGRESS 50%", ("50",)),
+            ("_handle_complete", "Finished Rendering", ()),
+            (
+                "_handle_license_error",
+                "Error running authentication: IsFloating query failed. No license found. [.(2023)]",
+                (),
+            ),
+            ("_handle_arnold_license_error", _ARNOLD_ABORT_LINE, ()),
+            ("_handle_redshift_render_license_abort", _REDSHIFT_RENDER_ABORTED_LINE, ()),
+            (
+                "_handle_nvidia_driver_error",
+                "Redshift Error: Tesla T4 requires driver 551.78 but has 539.64",
+                (None, "551.78", "539.64"),
+            ),
+            ("_handle_error", "Error rendering document: C:\\Users\\user123\\test.c4d", ()),
+        ],
+    )
+    def test_match_covers_whole_line(
+        self, init_data: dict, handler_name: str, line: str, expected_groups: tuple
+    ) -> None:
+        # The handlers report match.group(0), so a match must keep the whole line.
+        adaptor = Cinema4DAdaptor(init_data)
+        handler = getattr(adaptor, handler_name)
+        callback = next(c for c in adaptor._get_regex_callbacks() if c.callback == handler)
+
+        match = callback.get_match(line)
+
+        assert match is not None
+        assert match.group(0) == line
+        assert match.groups() == expected_groups
+
+    def test_long_line_without_match_is_fast(self, init_data: dict) -> None:
+        # Cinema 4D and scene scripts can print long lines (e.g. object or path lists).
+        # With unanchored ".*" patterns, checking a 10,000-character line took over 10 seconds.
+        line = "Text objects found in scene: [" + (
+            "<c4d.BaseObject object called Cube/Cube with ID 5159>, " * 180
+        )
+        adaptor = Cinema4DAdaptor(init_data)
+        callbacks = adaptor._get_regex_callbacks()
+
+        start = time.perf_counter()
+        matches = [callback.get_match(line) for callback in callbacks]
+        elapsed = time.perf_counter() - start
+
+        assert matches == [None] * len(callbacks)
+        assert elapsed < 1.0

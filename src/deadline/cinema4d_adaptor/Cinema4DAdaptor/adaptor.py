@@ -257,19 +257,21 @@ class Cinema4DAdaptor(Adaptor[AdaptorConfiguration]):
             list[RegexCallback]: List of Regex Callbacks to add
         """
         if not self._regex_callbacks:
+            # Every line Cinema 4D prints is checked with re.search, so patterns start with "^":
+            # an unanchored leading ".*" makes matching quadratic in the line length.
             callback_list = []
 
-            completed_regexes = [re.compile(".*Finished Rendering.*")]
+            completed_regexes = [re.compile("^.*Finished Rendering.*")]
             callback_list.append(RegexCallback(completed_regexes, self._handle_complete))
 
             progress_regexes = [
                 re.compile(
-                    r".*ALF_PROGRESS\s+" r"([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)%?(?:\s|$)"
+                    r"^.*ALF_PROGRESS\s+" r"([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)%?(?:\s|$)"
                 ),
-                re.compile(r".*Progress ([0-9]+)%.*"),
+                re.compile(r"^.*Progress ([0-9]+)%.*"),
             ]
             callback_list.append(RegexCallback(progress_regexes, self._handle_progress))
-            insufficient_ram_regexes = re.compile(r".*Failed to allocate mem.*", re.IGNORECASE)
+            insufficient_ram_regexes = re.compile(r"^.*Failed to allocate mem.*", re.IGNORECASE)
             callback_list.append(
                 RegexCallback(
                     [re.compile(insufficient_ram_regexes)],
@@ -278,7 +280,7 @@ class Cinema4DAdaptor(Adaptor[AdaptorConfiguration]):
             )
 
             nvidia_driver_regexes = re.compile(
-                r".*(?:Please make sure you have NVIDIA driver (\S+) or later installed|requires driver (\S+) but has (\S+)).*",
+                r"^.*(?:Please make sure you have NVIDIA driver (\S+) or later installed|requires driver (\S+) but has (\S+)).*",
                 re.IGNORECASE,
             )
             callback_list.append(
@@ -293,7 +295,7 @@ class Cinema4DAdaptor(Adaptor[AdaptorConfiguration]):
             # checkout only through it: nothing on stdout, no vendor log.
             if self._activate_error_checking:
                 unnamed_render_failure_regexes = [
-                    re.compile(r".*unhandled render result: 11\b.*", re.IGNORECASE),
+                    re.compile(r"^.*unhandled render result: 11\b.*", re.IGNORECASE),
                 ]
                 callback_list.append(
                     RegexCallback(
@@ -308,7 +310,7 @@ class Cinema4DAdaptor(Adaptor[AdaptorConfiguration]):
             redshift_license_error_regexes = [
                 # Redshift separates its prefix from the message with a space or a tab
                 # depending on the message, so accept either.
-                re.compile(r".*Redshift Error:\s+Maxon licensing error.*", re.IGNORECASE),
+                re.compile(r"^.*Redshift Error:\s+Maxon licensing error.*", re.IGNORECASE),
             ]
             callback_list.append(
                 RegexCallback(
@@ -324,7 +326,7 @@ class Cinema4DAdaptor(Adaptor[AdaptorConfiguration]):
             # message's session-limit hint does not apply, so this gets its own message.
             redshift_render_license_abort_regexes = [
                 re.compile(
-                    r".*Redshift Error:\s+Rendering aborted due to license failure.*",
+                    r"^.*Redshift Error:\s+Rendering aborted due to license failure.*",
                     re.IGNORECASE,
                 ),
             ]
@@ -339,11 +341,11 @@ class Cinema4DAdaptor(Adaptor[AdaptorConfiguration]):
             # Without it Arnold watermarks by design, and this cannot match.
             arnold_license_error_regexes = [
                 re.compile(
-                    r".*aborting render because (?:the abort_on_license_fail option was enabled"
+                    r"^.*aborting render because (?:the abort_on_license_fail option was enabled"
                     r"|this is a batch render and abort_on_license_fail option is enabled).*",
                     re.IGNORECASE,
                 ),
-                re.compile(r".*\[rlm\] abort_on_license_fail enabled.*", re.IGNORECASE),
+                re.compile(r"^.*\[rlm\] abort_on_license_fail enabled.*", re.IGNORECASE),
             ]
             callback_list.append(
                 RegexCallback(
@@ -353,13 +355,13 @@ class Cinema4DAdaptor(Adaptor[AdaptorConfiguration]):
             )
 
             license_error_regexes = [
-                re.compile(r".*Invalid License.*", re.IGNORECASE),
-                re.compile(r".*licensing error.*", re.IGNORECASE),
-                re.compile(r".*License Check error.*", re.IGNORECASE),
-                re.compile(r".*Enter Registration Data.*", re.IGNORECASE),
-                re.compile(r".*Enter the license method.*", re.IGNORECASE),
-                re.compile(r".*No license found.*", re.IGNORECASE),
-                re.compile(r".*No available licenses to choose.*", re.IGNORECASE),
+                re.compile(r"^.*Invalid License.*", re.IGNORECASE),
+                re.compile(r"^.*licensing error.*", re.IGNORECASE),
+                re.compile(r"^.*License Check error.*", re.IGNORECASE),
+                re.compile(r"^.*Enter Registration Data.*", re.IGNORECASE),
+                re.compile(r"^.*Enter the license method.*", re.IGNORECASE),
+                re.compile(r"^.*No license found.*", re.IGNORECASE),
+                re.compile(r"^.*No available licenses to choose.*", re.IGNORECASE),
             ]
             callback_list.append(
                 RegexCallback(
@@ -371,21 +373,21 @@ class Cinema4DAdaptor(Adaptor[AdaptorConfiguration]):
             # Registered last so a more specific handler always records first: every
             # matching callback runs, and _record_exception keeps the first exception.
             error_regexes = [
-                re.compile(r".*Document not found.*", re.IGNORECASE),
-                re.compile(r".*Project not found.*", re.IGNORECASE),
-                re.compile(r".*Error rendering project.*", re.IGNORECASE),
-                re.compile(r".*Error loading project.*", re.IGNORECASE),
-                re.compile(r".*Error rendering document.*", re.IGNORECASE),
-                re.compile(r".*Error loading document.*", re.IGNORECASE),
-                re.compile(r".*Rendering failed.*", re.IGNORECASE),
-                re.compile(r".*Asset missing.*", re.IGNORECASE),
-                re.compile(r".*Asset Error.*", re.IGNORECASE),
-                re.compile(r".*Files cannot be written.*", re.IGNORECASE),
-                re.compile(r".*Unable to write file.*", re.IGNORECASE),
-                re.compile(r".*RenderDocument failed with return code.*", re.IGNORECASE),
-                re.compile(r".*Frame rendering aborted.*", re.IGNORECASE),
-                re.compile(r".*Rendering was internally aborted.*", re.IGNORECASE),
-                re.compile(r'.*Cannot find procedure "rsPreference".*', re.IGNORECASE),
+                re.compile(r"^.*Document not found.*", re.IGNORECASE),
+                re.compile(r"^.*Project not found.*", re.IGNORECASE),
+                re.compile(r"^.*Error rendering project.*", re.IGNORECASE),
+                re.compile(r"^.*Error loading project.*", re.IGNORECASE),
+                re.compile(r"^.*Error rendering document.*", re.IGNORECASE),
+                re.compile(r"^.*Error loading document.*", re.IGNORECASE),
+                re.compile(r"^.*Rendering failed.*", re.IGNORECASE),
+                re.compile(r"^.*Asset missing.*", re.IGNORECASE),
+                re.compile(r"^.*Asset Error.*", re.IGNORECASE),
+                re.compile(r"^.*Files cannot be written.*", re.IGNORECASE),
+                re.compile(r"^.*Unable to write file.*", re.IGNORECASE),
+                re.compile(r"^.*RenderDocument failed with return code.*", re.IGNORECASE),
+                re.compile(r"^.*Frame rendering aborted.*", re.IGNORECASE),
+                re.compile(r"^.*Rendering was internally aborted.*", re.IGNORECASE),
+                re.compile(r'^.*Cannot find procedure "rsPreference".*', re.IGNORECASE),
             ]
 
             # Only add error regexes if error checking is activated
