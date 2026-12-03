@@ -38,11 +38,14 @@ PYPROJECT = Path(__file__).parents[3] / "pyproject.toml"
 # 0.60.3 have no AWS_CONSOLE_LOGIN credentials source and do not declare a
 # `console` extra at all. 0.60.4 lacks the export-cancellation API used by the
 # submitter. 0.60.5 through 0.60.11 don't list farms reached only through a queue or
-# fleet membership (ListMemberships). 0.60.12 is the first compatible release.
+# fleet membership (ListMemberships). 0.60.12 and earlier fail with a TypeError when
+# the service returns new fields in a queue's job attachment settings. 0.61.0 is the
+# first compatible release.
 HIGHEST_DEADLINE_WITHOUT_CONSOLE_SIGNIN = "0.60.3"
 HIGHEST_DEADLINE_WITHOUT_EXPORT_CANCELLATION = "0.60.4"
 HIGHEST_DEADLINE_WITHOUT_MEMBERSHIP_FARMS = "0.60.11"
-LOWEST_COMPATIBLE_DEADLINE = "0.60.12"
+HIGHEST_DEADLINE_WITHOUT_QUEUE_SETTINGS_FIX = "0.60.12"
+LOWEST_COMPATIBLE_DEADLINE = "0.61.0"
 
 
 def _requirements(*table_path: str) -> list[Requirement]:
@@ -116,6 +119,10 @@ def test_deadline_floor_excludes_releases_without_required_features(table, reque
         assert not req.specifier.contains(HIGHEST_DEADLINE_WITHOUT_MEMBERSHIP_FARMS), (
             f"allows deadline {HIGHEST_DEADLINE_WITHOUT_MEMBERSHIP_FARMS}, which doesn't list "
             f"farms reached only through a membership: {req}"
+        )
+        assert not req.specifier.contains(HIGHEST_DEADLINE_WITHOUT_QUEUE_SETTINGS_FIX), (
+            f"allows deadline {HIGHEST_DEADLINE_WITHOUT_QUEUE_SETTINGS_FIX}, which fails on "
+            f"new fields in a queue's job attachment settings: {req}"
         )
         assert req.specifier.contains(LOWEST_COMPATIBLE_DEADLINE), (
             f"excludes the first compatible deadline release "
