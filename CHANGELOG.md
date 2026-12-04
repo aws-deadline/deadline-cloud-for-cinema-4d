@@ -1,3 +1,8 @@
+## 1.1.2 (2026-12-04)
+
+### Bug Fixes
+* Fixed an issue where the Cinema 4D adaptor could slow down or fail to start or render when Cinema 4D or a scene script printed long lines of output, such as lists of objects or file paths. Output is now processed much faster. (#615)
+* Fixed a `TypeError` during job submission with job attachments when the service returns new fields in a queue's job attachment settings. This submitter now requires `deadline` 0.61.0 or later (below 0.62). (#617)
 ## 1.1.1 (2026-11-23)
 
 ### Bug Fixes
