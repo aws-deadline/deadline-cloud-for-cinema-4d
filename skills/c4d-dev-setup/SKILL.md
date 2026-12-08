@@ -24,7 +24,7 @@ Use this skill when:
 - macOS: submitter development only
 - Linux: adaptor development only (no submitter UI)
 
-**Python:** Cinema 4D 2026 uses Python 3.11; Cinema 4D 2024–2025 uses Python 3.10.
+**Python:** Cinema 4D 2026–2027 uses Python 3.11; Cinema 4D 2024–2025 uses Python 3.10.
 
 **Build system:** Hatch.
 
