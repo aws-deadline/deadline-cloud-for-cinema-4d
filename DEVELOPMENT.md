@@ -12,6 +12,7 @@ This documentation provides guidance on developer workflows for working with the
 Table of Contents:
 
 * [Development Environment Setup](#development-environment-setup)
+* [Dependency bundle smoke test](#dependency-bundle-smoke-test)
 * [Software Architecture](#software-architecture)
 * [The Development Loop](#the-development-loop)
    * [Submitter Development Workflow](#submitter-development-workflow)
@@ -39,6 +40,21 @@ are only required when testing jobs on Deadline Cloud.
 
 Submitter and xa11y development are supported on Windows and macOS. Adaptor
 development is supported on Windows and Linux.
+
+## Dependency bundle smoke test
+
+The Dependency bundle smoke test PR workflow builds the real installer dependency
+zip on Linux, Windows, and macOS, then checks imports from the extracted bundle in
+Python 3.10, 3.11, 3.12, and 3.13. It covers the Deadline client, AWS SDK, console
+sign-in, native extensions, and the stripped PySide6/shiboken6 libraries. No
+Cinema 4D installation, AWS credentials, or installer license is required.
+
+The workflow uses the shared
+[`reusable_dependency_bundle_smoke.yml`](https://github.com/aws-deadline/.github/blob/mainline/.github/workflows/reusable_dependency_bundle_smoke.yml).
+Keep its Python versions aligned with `SUPPORTED_PYTHON_VERSIONS` in
+`scripts/deps_bundle.py`. To build the same zip locally, run
+`python scripts/deps_bundle.py` from the repository root in a Python 3.13
+environment with `pip` installed. The zip is written to `dependency_bundle/`.
 
 ## Software Architecture
 
