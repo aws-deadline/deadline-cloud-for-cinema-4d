@@ -71,6 +71,86 @@ class TestCinema4DHandler:
         mock_remap.assert_called_once_with(owner, 1, "asset.png", None, None, "asset.png")
 
     @pytest.mark.parametrize(
+        "cache_filename",
+        [
+            "asset:///file_07ffd5bb398740e6~.rstexbin?name=mxn_carpet-001_4k_normal.jpg&db=07_Carpets_v01",
+            "asset:///file_2e316c303b15a330~.rstexbin",
+            "ASSET:///file_2e316c303b15a330~.RSTEXBIN",
+        ],
+    )
+    @patch(
+        "deadline.cinema4d_adaptor.Cinema4DClient.cinema4d_handler.c4d.documents.GetAllAssetsNew"
+    )
+    def test_remap_assets_skips_redshift_texture_cache_assets(
+        self, mock_get_all_assets: Mock, cache_filename: str
+    ):
+        """C4D 2027.1 reports the .rstexbin cache copy on the same node as its texture."""
+        map_path = Mock(side_effect=lambda path: path)
+        handler = Cinema4DHandler(map_path)
+        handler.doc = Mock()
+        owner = MagicMock()
+
+        def add_assets(_doc, allowDialogs, lastPath, assetList):
+            assetList.extend(
+                [
+                    {
+                        "owner": owner,
+                        "paramId": -1,
+                        "filename": "asset:///file_07ffd5bb398740e6~.jpg?name=mxn_carpet-001_4k_normal.jpg",
+                        "nodeSpace": "com.redshift3d.redshift4c4d.class.nodespace",
+                        "nodePath": "texturesampler@node",
+                    },
+                    {
+                        "owner": owner,
+                        "paramId": -1,
+                        "filename": cache_filename,
+                        "nodeSpace": "com.redshift3d.redshift4c4d.class.nodespace",
+                        "nodePath": "texturesampler@node",
+                    },
+                ]
+            )
+
+        mock_get_all_assets.side_effect = add_assets
+        with patch.object(handler, "_pathmap_recognized_types", return_value=True) as mock_remap:
+            handler._remap_assets()
+
+        texture = "asset:///file_07ffd5bb398740e6~.jpg?name=mxn_carpet-001_4k_normal.jpg"
+        map_path.assert_called_once_with(texture)
+        mock_remap.assert_called_once()
+        assert mock_remap.call_args.args[2] == texture
+
+    @pytest.mark.parametrize(
+        "texture_filename",
+        [
+            "/mnt/textures/carpet.rstexbin",
+            "C:\\textures\\carpet.rstexbin",
+            "asset:///local~.jpg?x=1",
+        ],
+    )
+    @patch(
+        "deadline.cinema4d_adaptor.Cinema4DClient.cinema4d_handler.c4d.documents.GetAllAssetsNew"
+    )
+    def test_remap_assets_maps_other_rstexbin_references(
+        self, mock_get_all_assets: Mock, texture_filename: str
+    ):
+        """Only the asset-database cache copies are skipped, not user texture files."""
+        map_path = Mock(side_effect=lambda path: path)
+        handler = Cinema4DHandler(map_path)
+        handler.doc = Mock()
+        owner = MagicMock()
+
+        def add_asset(_doc, allowDialogs, lastPath, assetList):
+            assetList.append({"owner": owner, "paramId": 1, "filename": texture_filename})
+
+        mock_get_all_assets.side_effect = add_asset
+        with patch.object(handler, "_pathmap_recognized_types", return_value=True) as mock_remap:
+            handler._remap_assets()
+
+        map_path.assert_called_once_with(texture_filename)
+        mock_remap.assert_called_once()
+        assert mock_remap.call_args.args[2] == texture_filename
+
+    @pytest.mark.parametrize(
         "is_tracker,param_id,changes_path,expected_writes",
         [
             (True, 10500, False, 0),
