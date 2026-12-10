@@ -124,6 +124,12 @@ class Cinema4DHandler:
             if not (owner and param_id and filename):
                 # unrelated asset, e.g. the main scene which is already pathmapped
                 continue
+            # Cinema 4D 2027.1 also reports Redshift's texture-cache copy of each
+            # asset-database texture, on the same node. Writing that copy replaces
+            # the texture with a cache path, which Redshift renders black.
+            asset_path = str(filename).partition("?")[0].lower()
+            if asset_path.startswith("asset://") and asset_path.endswith(".rstexbin"):
+                continue
             mapped_path = self.map_path(filename)
             if mapped_path == filename and self._is_motion_tracker_footage(owner, param_id):
                 # GetAllAssetsNew reports every frame of a tracker footage sequence.
