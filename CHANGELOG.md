@@ -1,3 +1,7 @@
+## 1.1.3 (2026-12-28)
+
+### Bug Fixes
+* Fixed Maxon asset-database textures rendering black with Redshift in Cinema 4D 2027.1. During asset remapping, Redshift's texture-cache copies (asset://...rstexbin) were replacing the real .jpg/.png textures, and those cache entries are now skipped. Local and user-authored .rstexbin texture paths are still remapped. (#621)
 ## 1.1.2 (2026-12-04)
 
 ### Bug Fixes
